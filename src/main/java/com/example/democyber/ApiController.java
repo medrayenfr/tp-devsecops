@@ -22,9 +22,6 @@ import java.util.regex.Pattern;
 @RequestMapping("/api")
 public class ApiController {
 
-    // TP2 - Etape 2 : faux secret injecte volontairement pour tester Gitleaks
-    // private static final String GITHUB_TOKEN = "ghp_1234567890abcdef1234567890abcdef1234";
-
     private static final List<Map<String, String>> SECRET_PATTERNS = List.of(
             rule("GitHub token", "ghp_[A-Za-z0-9]{36}"),
             rule("AWS access key", "AKIA[0-9A-Z]{16}"),
