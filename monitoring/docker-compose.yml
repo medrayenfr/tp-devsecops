@@ -1,4 +1,13 @@
 services:
+  # Application Spring Boot (construite depuis le Dockerfile du projet)
+  democyber:
+    build: ..
+    container_name: democyber
+    ports:
+      - "8080:8080"
+    networks:
+      - monitoring
+
   prometheus:
     image: prom/prometheus
     container_name: prometheus
@@ -6,8 +15,8 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
       - "9090:9090"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    depends_on:
+      - democyber
     networks:
       - monitoring
 
@@ -18,6 +27,11 @@ services:
       - "3001:3000"
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=admin
+      # Acces sans login en local (pratique pour le TP ; a ne pas faire en production)
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
     depends_on:
       - prometheus
     networks:
