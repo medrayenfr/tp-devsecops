@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>democyber · Console DevSecOps</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232d; --line:#2a3340;
+    --txt:#e6edf3; --mute:#8b98a8; --acc:#3fb950; --acc2:#58a6ff; --warn:#d29922; --bad:#f85149;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(13,17,23,.92);backdrop-filter:blur(6px);z-index:5}
+  .brand{display:flex;gap:12px;align-items:center;font-weight:700;letter-spacing:.3px}
+  .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#0d1117;font-family:var(--mono);font-size:14px}
+  nav a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:14px}
+  nav a:hover{color:var(--txt)}
+  main{max-width:1180px;margin:0 auto;padding:32px}
+  h1{font-size:30px;margin:0 0 6px} h2{font-size:20px;margin:0 0 16px} h3{font-size:15px;margin:0 0 8px}
+  .sub{color:var(--mute);margin:0 0 28px}
+  .grid{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(4,1fr)} .g2{grid-template-columns:1fr 1fr}
+  @media(max-width:900px){.g4{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .kpi .lab{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.8px}
+  .kpi .val{font-size:26px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--mute)}
+  .ok{background:var(--acc)} .ko{background:var(--bad)}
+  section{margin-top:40px}
+  /* pipeline */
+  .pipe{display:flex;gap:0;overflow-x:auto;padding-bottom:6px}
+  .stage{flex:1;min-width:130px;position:relative;padding:14px 12px 14px 22px;background:var(--panel2);border:1px solid var(--line);border-left:none;font-size:13px}
+  .stage:first-child{border-left:1px solid var(--line);border-radius:10px 0 0 10px;padding-left:14px}
+  .stage:last-child{border-radius:0 10px 10px 0}
+  .stage b{display:block;font-size:14px}
+  .stage span{color:var(--mute);font-size:12px}
+  .stage .tag{font-family:var(--mono);font-size:11px;color:var(--acc2)}
+  .stage.sec b{color:var(--warn)}
+  /* tabs */
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{background:transparent;border:1px solid var(--line);color:var(--mute);padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px}
+  .tab.on{background:var(--txt);color:var(--bg);border-color:var(--txt)}
+  .tp{display:none}.tp.on{display:block}
+  .step{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+  .step:first-of-type{border-top:none}
+  .step input{margin-top:4px;accent-color:var(--acc);width:16px;height:16px}
+  .step .t{flex:1}
+  .step.done .t > b{color:var(--mute);text-decoration:line-through}
+  pre{background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0 0;overflow-x:auto;font:13px/1.5 var(--mono);color:#c9d1d9;position:relative}
+  .cp{position:absolute;top:6px;right:6px;background:var(--panel2);color:var(--mute);border:1px solid var(--line);border-radius:6px;font-size:11px;padding:2px 8px;cursor:pointer}
+  .prog{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:4px 0 16px}
+  .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));width:0;transition:width .3s}
+  textarea{width:100%;min-height:170px;background:#0a0d12;color:#c9d1d9;border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.5 var(--mono);resize:vertical}
+  .btn{background:var(--acc);color:#0d1117;border:none;border-radius:8px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line);font-weight:500}
+  .res{margin-top:12px;font-family:var(--mono);font-size:13px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+  .b-ok{background:rgba(63,185,80,.15);color:var(--acc)} .b-ko{background:rgba(248,81,73,.15);color:var(--bad)}
+  .links a{display:flex;justify-content:space-between;color:var(--txt);text-decoration:none;padding:11px 0;border-top:1px solid var(--line)}
+  .links a:first-child{border-top:none}
+  .links a span{color:var(--mute);font-family:var(--mono);font-size:12px}
+  .links a:hover{color:var(--acc2)}
+  canvas{width:100%;height:120px;display:block}
+  footer{color:var(--mute);font-size:13px;text-align:center;padding:40px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">&gt;_</div> democyber <span style="color:var(--mute);font-weight:400">· Console DevSecOps</span></div>
+  <nav><a href="#status">État</a><a href="#pipeline">Pipeline</a><a href="#tps">TP</a><a href="#scanner">Scanner</a><a href="#outils">Outils</a></nav>
+</header>
+
+<main>
+  <h1>Projet DevSecOps</h1>
+  <p class="sub">Application Spring Boot <b>democyber</b> — Git, Docker, GitHub Actions, Gitleaks, Trivy, SonarCloud, Prometheus &amp; Grafana.</p>
+
+  <!-- ÉTAT -->
+  <div id="status" class="grid g4">
+    <div class="card kpi"><div class="lab">Santé (Actuator)</div><div class="val" id="health"><span class="dot"></span>…</div></div>
+    <div class="card kpi"><div class="lab">Uptime</div><div class="val" id="uptime">…</div></div>
+    <div class="card kpi"><div class="lab">Mémoire JVM</div><div class="val" id="mem">…</div></div>
+    <div class="card kpi"><div class="lab">Java / CPU</div><div class="val" id="java">…</div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Mémoire utilisée (Mo) — temps réel</h3>
+    <canvas id="chart" width="1100" height="120"></canvas>
+  </div>
+
+  <!-- PIPELINE -->
+  <section id="pipeline">
+    <h2>Pipeline CI/CD (.github/workflows/ci.yml)</h2>
+    <div class="pipe">
+      <div class="stage"><span class="tag">TP1</span><b>Checkout</b><span>actions/checkout</span></div>
+      <div class="stage sec"><span class="tag">TP2</span><b>Gitleaks</b><span>secrets</span></div>
+      <div class="stage"><span class="tag">TP1</span><b>Maven</b><span>compile · test · package</span></div>
+      <div class="stage sec"><span class="tag">TP3</span><b>SonarCloud</b><span>SAST · Quality Gate</span></div>
+      <div class="stage"><span class="tag">TP2</span><b>Docker build</b><span>+ test conteneur</span></div>
+      <div class="stage sec"><span class="tag">TP2</span><b>Trivy</b><span>CVE HIGH/CRITICAL</span></div>
+      <div class="stage"><span class="tag">TP2</span><b>Docker push</b><span>Docker Hub</span></div>
+    </div>
+  </section>
+
+  <!-- TP -->
+  <section id="tps">
+    <h2>Suivi des TP</h2>
+    <div class="tabs" id="tabs"></div>
+    <div class="card"><div class="prog"><i id="progbar"></i></div><div id="tpbody"></div></div>
+  </section>
+
+  <!-- SCANNER -->
+  <section id="scanner" class="grid g2">
+    <div class="card">
+      <h2>Démo : détection de secrets</h2>
+      <p class="sub" style="margin-bottom:12px">Collez du code : l'API <code>/api/scan</code> applique des règles proches de celles de Gitleaks.</p>
+      <textarea id="code"></textarea>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn" onclick="scan()">Analyser</button>
+        <button class="btn ghost" onclick="document.getElementById('code').value='int x = 42;'">Code propre</button>
+      </div>
+      <div class="res" id="scanres"></div>
+    </div>
+    <div class="card" id="outils">
+      <h2>Outils</h2>
+      <div class="links">
+        <a href="/actuator" target="_blank">Actuator <span>/actuator</span></a>
+        <a href="/actuator/prometheus" target="_blank">Métriques Prometheus <span>/actuator/prometheus</span></a>
+        <a href="/actuator/health" target="_blank">Health check <span>/actuator/health</span></a>
+        <a href="http://localhost:9090" target="_blank">Prometheus <span>:9090</span></a>
+        <a href="http://localhost:3001" target="_blank">Grafana (admin/admin) <span>:3001</span></a>
+        <a href="https://sonarcloud.io" target="_blank">SonarCloud <span>sonarcloud.io</span></a>
+        <a href="https://hub.docker.com" target="_blank">Docker Hub <span>hub.docker.com</span></a>
+      </div>
+    </div>
+  </section>
+
+  <footer>democyber · Projet DevSecOps · Spring Boot 3 / Java 21</footer>
+</main>
+
+<script>
+const TPS = {
+  "TP1 · Git & Docker": [
+    ["Créer le dépôt GitHub tp-devsecops", "Sans README initial."],
+    ["Initialiser Git et pousser", "", "git init\ngit add .\ngit commit -m \"Initial commit\"\ngit branch -M main\ngit remote add origin https://github.com/<user>/tp-devsecops.git\ngit push -u origin main"],
+    ["Build Maven et test local", "Ouvrir http://localhost:8080", "mvn clean package\njava -jar target/democyber-0.0.1-SNAPSHOT.jar"],
+    ["Construire et lancer l'image Docker", "", "docker build -t <user>/democyber:latest .\ndocker run -p 8080:8080 <user>/democyber:latest"],
+    ["Publier sur Docker Hub", "", "docker login\ndocker push <user>/democyber:latest\ndocker run --pull always -p 8080:8080 <user>/democyber:latest"],
+    ["Secrets GitHub Actions", "Settings → Secrets and variables → Actions : DOCKERHUB_USERNAME, DOCKERHUB_TOKEN"],
+    ["Workflow ci.yml", "Checkout, JDK 21, mvn compile, mvn clean package"]
+  ],
+  "TP2 · Gitleaks & Trivy": [
+    ["Ajouter Gitleaks au pipeline", "", "git commit -m \"feat: add gitleaks security scan\""],
+    ["Injecter un faux secret → pipeline en échec", "Ajouter le faux GITHUB_TOKEN dans le code Java", "git commit -m \"test: inject fake secret\""],
+    ["Retirer le secret → pipeline OK", "Un simple commentaire ne suffit pas : Gitleaks lit aussi les commentaires."],
+    ["Uploader le rapport results.sarif", "actions/upload-artifact@v4"],
+    ["Docker login, build et test du conteneur", "curl -f http://localhost:8080"],
+    ["Scan Trivy (CRITICAL,HIGH, exit-code 1)", "Rapport SARIF/table uploadé en artifact"],
+    ["Docker push puis docker pull local", "", "docker pull <user>/democyber:latest"]
+  ],
+  "TP3 · SonarCloud": [
+    ["Connexion à sonarcloud.io avec GitHub", "Autoriser l'accès au dépôt"],
+    ["Créer l'organisation et le projet", "Analyze new project → tp-devsecops"],
+    ["Générer le jeton sonar-token", "My Account → Security → Generate"],
+    ["Ajouter les secrets GitHub", "SONAR_TOKEN, SONAR_ORGANIZATION, SONAR_PROJECT_KEY"],
+    ["Étape SonarCloud dans le pipeline", "Désactiver l'Automatic Analysis dans SonarCloud"],
+    ["Relever Quality Gate et notes", "Security · Reliability · Maintainability"]
+  ],
+  "TP4 · Monitoring": [
+    ["Actuator + Micrometer Prometheus", "Déjà présents dans pom.xml et application.properties"],
+    ["Vérifier les endpoints", "/actuator et /actuator/prometheus", "mvn spring-boot:run"],
+    ["Lancer Prometheus & Grafana", "", "cd monitoring\ndocker compose up -d"],
+    ["Ajouter la source Prometheus dans Grafana", "URL : http://prometheus:9090 → Save & Test"],
+    ["Importer le dashboard 11378", "JVM, CPU, requêtes HTTP"]
+  ]
+};
+const KEY = "democyber-tp-progress";
+let state = {}; try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(e) {}
+let current = Object.keys(TPS)[0];
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+function esc(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function renderTabs(){
+  document.getElementById('tabs').innerHTML = Object.keys(TPS).map(k =>
+    `<button class="tab ${k===current?'on':''}" onclick="current='${k}';render()">${k}</button>`).join('');
+}
+function render(){
+  renderTabs();
+  const steps = TPS[current];
+  let done = 0;
+  document.getElementById('tpbody').innerHTML = steps.map((s,i) => {
+    const id = current+"#"+i, d = !!state[id]; if (d) done++;
+    return `<div class="step ${d?'done':''}"><input type="checkbox" ${d?'checked':''} onchange="state['${id}']=this.checked;save();render()">
+      <div class="t"><b>${esc(s[0])}</b>${s[1]?`<div style="color:var(--mute);font-size:13px">${esc(s[1])}</div>`:''}
+      ${s[2]?`<pre><button class="cp" onclick="cp(this)">copier</button>${esc(s[2])}</pre>`:''}</div></div>`;
+  }).join('');
+  document.getElementById('progbar').style.width = (100*done/steps.length)+'%';
+}
+function cp(b){ navigator.clipboard && navigator.clipboard.writeText(b.parentElement.innerText.replace(/^copier/,'').trim()); b.textContent='copié ✓'; setTimeout(()=>b.textContent='copier',1200); }
+// exemple construit dynamiquement pour ne pas déclencher Gitleaks sur ce fichier
+document.getElementById('code').value = 'public class Config {\n    private static final String GITHUB_TOKEN = "' + 'ghp' + '_' + 'a1B2c3D4e5'.repeat(3) + 'f6G7h8' + '";\n    String url = "https://example.com";\n}';
+render();
+
+// --- état temps réel ---
+const pts = [];
+function fmt(s){ const h=Math.floor(s/3600), m=Math.floor(s%3600/60); return h? `${h}h ${m}m` : `${m}m ${s%60}s`; }
+async function refresh(){
+  try {
+    const h = await (await fetch('/actuator/health')).json();
+    const up = h.status === 'UP';
+    document.getElementById('health').innerHTML = `<span class="dot ${up?'ok':'ko'}"></span>${h.status}`;
+  } catch(e){ document.getElementById('health').innerHTML = '<span class="dot ko"></span>DOWN'; }
+  try {
+    const i = await (await fetch('/api/info')).json();
+    document.getElementById('uptime').textContent = fmt(i.uptimeSeconds);
+    document.getElementById('mem').textContent = `${i.memoryUsedMb} / ${i.memoryMaxMb} Mo`;
+    document.getElementById('java').textContent = `${i.java.split('.')[0]} · ${i.processors} cœurs`;
+    pts.push(i.memoryUsedMb); if (pts.length > 60) pts.shift(); draw();
+  } catch(e){}
+}
+function draw(){
+  const c = document.getElementById('chart'), x = c.getContext('2d'), W = c.width, H = c.height;
+  x.clearRect(0,0,W,H);
+  if (pts.length < 2) return;
+  const max = Math.max(...pts)*1.2, min = 0;
+  x.strokeStyle = '#2a3340'; x.lineWidth = 1;
+  for (let g=1; g<4; g++){ x.beginPath(); x.moveTo(0,H*g/4); x.lineTo(W,H*g/4); x.stroke(); }
+  x.beginPath();
+  pts.forEach((v,i) => { const px = i*(W/59), py = H - (v-min)/(max-min)*H; i? x.lineTo(px,py) : x.moveTo(px,py); });
+  x.strokeStyle = '#3fb950'; x.lineWidth = 2; x.stroke();
+  x.fillStyle = '#8b98a8'; x.font = '12px system-ui'; x.fillText(pts[pts.length-1]+' Mo', W-60, 14);
+}
+refresh(); setInterval(refresh, 3000);
+
+async function scan(){
+  const out = document.getElementById('scanres');
+  out.textContent = 'Analyse…';
+  try {
+    const r = await (await fetch('/api/scan', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({code: document.getElementById('code').value})})).json();
+    out.innerHTML = r.status === 'PASSED'
+      ? `<span class="badge b-ok">PASSED</span> Aucun secret détecté.`
+      : `<span class="badge b-ko">FAILED</span> ${r.leaks} secret(s) détecté(s) — le pipeline serait bloqué.<br>` +
+        r.findings.map(f => `ligne ${f.line} · ${esc(f.rule)}`).join('<br>');
+  } catch(e){ out.textContent = 'Erreur : API injoignable'; }
+}
+</script>
+</body>
+</html>
