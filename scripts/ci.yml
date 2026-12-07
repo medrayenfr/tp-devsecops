@@ -1,0 +1,138 @@
+name: CI/CD - democyber
+
+# Declenchement sur push ou pull request vers main
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKER_IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/democyber:latest
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+    steps:
+      # ---------- TP1 : recuperation du code ----------
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # historique complet pour Gitleaks et SonarCloud
+
+      # ---------- TP2 Partie I : Gitleaks (avant compilation) ----------
+      - name: Run Gitleaks scan
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2 (anciennement zricethezav/gitleaks-action)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+
+      - name: Upload Gitleaks report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: results.sarif
+          if-no-files-found: warn
+
+      # ---------- TP1 : Java + Maven ----------
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      # Maven n'est plus preinstalle sur toutes les images ubuntu-latest : on l'installe si besoin
+      - name: Set up Maven
+        run: |
+          if ! command -v mvn >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.tar.gz | tar xz -C "$HOME"
+            echo "$HOME/apache-maven-3.9.11/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Compile Java
+        run: mvn -B compile
+
+      - name: Build Java project with Maven (tests inclus)
+        run: mvn -B clean verify
+
+      # ---------- TP3 : SonarCloud ----------
+      # ---------- TP3 : SonarCloud ----------
+      # Les secrets passent par des variables d'environnement (jamais directement dans "run")
+      - name: SonarCloud Scan
+        if: env.SONAR_TOKEN != ''
+        env:
+          SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
+        run: >
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.organization="$SONAR_ORGANIZATION"
+          -Dsonar.projectKey="$SONAR_PROJECT_KEY"
+
+      # ---------- TP2 Partie II : Docker ----------
+      - name: Login to Docker Hub
+        if: env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Docker image
+        id: build_image
+        run: |
+          docker build -t $DOCKER_IMAGE_NAME -t democyber:latest .
+          docker images democyber:latest
+
+      - name: Test Docker image locally
+        run: |
+          docker run -d --name democyber-test -p 8080:8080 $DOCKER_IMAGE_NAME
+          for i in $(seq 1 30); do curl -sf http://localhost:8080/actuator/health && break; sleep 2; done
+          curl -f http://localhost:8080 > /dev/null
+          curl -fs http://localhost:8080/actuator/prometheus | grep -m1 jvm_memory_used_bytes   # TP4 : metriques exposees
+          docker stop democyber-test
+          docker rm democyber-test
+
+      # Trivy : les tags <= 0.34.2 ont ete compromis/supprimes en mars 2026 (CVE-2026-33634)
+      # -> on epingle la version sure v0.35.0 par SHA et le binaire Trivy v0.69.3
+      - name: Scan Docker image with Trivy (table)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          version: 'v0.69.3'
+          image-ref: democyber:latest
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+
+      - name: Generate Trivy SARIF report
+        if: always() && steps.build_image.outcome == 'success'
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          version: 'v0.69.3'
+          image-ref: democyber:latest
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          exit-code: '0'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy-results.sarif
+          if-no-files-found: warn
+
+      # ---------- TP2 Partie III : publication ----------
+      - name: Push Docker image
+        if: github.event_name == 'push' && env.DOCKERHUB_USERNAME != ''
+        run: docker push $DOCKER_IMAGE_NAME
