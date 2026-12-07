@@ -29,7 +29,7 @@ jobs:
 
       # ---------- TP2 Partie I : Gitleaks (avant compilation) ----------
       - name: Run Gitleaks scan
-        uses: gitleaks/gitleaks-action@v2   # anciennement zricethezav/gitleaks-action
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2 (anciennement zricethezav/gitleaks-action)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
@@ -54,7 +54,7 @@ jobs:
       - name: Set up Maven
         run: |
           if ! command -v mvn >/dev/null; then
-            curl -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.tar.gz | tar xz -C "$HOME"
+            curl --proto '=https' --tlsv1.2 -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.tar.gz | tar xz -C "$HOME"
             echo "$HOME/apache-maven-3.9.11/bin" >> "$GITHUB_PATH"
           fi
 
@@ -65,19 +65,22 @@ jobs:
         run: mvn -B clean verify
 
       # ---------- TP3 : SonarCloud ----------
+      # Les secrets passent par des variables d'environnement (jamais directement dans "run")
       - name: SonarCloud Scan
         if: env.SONAR_TOKEN != ''
+        env:
+          SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
         run: >
           mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
           -Dsonar.host.url=https://sonarcloud.io
-          -Dsonar.organization=${{ secrets.SONAR_ORGANIZATION }}
-          -Dsonar.projectKey=${{ secrets.SONAR_PROJECT_KEY }}
-          -Dsonar.token=${{ secrets.SONAR_TOKEN }}
+          -Dsonar.organization="$SONAR_ORGANIZATION"
+          -Dsonar.projectKey="$SONAR_PROJECT_KEY"
 
       # ---------- TP2 Partie II : Docker ----------
       - name: Login to Docker Hub
         if: env.DOCKERHUB_USERNAME != ''
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
