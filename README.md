@@ -1,6 +1,6 @@
 # tp-devsecops — democyber
 
-Application Spring Boot (Java 21) avec une interface web (« Console DevSecOps ») et un pipeline CI/CD sécurisé.
+Application Spring Boot 4.2 (Java 21) avec une interface web (« Console DevSecOps ») et un pipeline CI/CD sécurisé.
 Ce dépôt couvre les 4 TP : Git/Docker/CI (TP1), Gitleaks + Trivy (TP2), SonarCloud (TP3), Prometheus + Grafana (TP4).
 
 ## Interface web
@@ -75,6 +75,8 @@ Tant qu'un secret manque, l'étape correspondante (login/push Docker Hub, SonarC
 
 > Note sécurité : en mars 2026, les tags `aquasecurity/trivy-action` ≤ 0.34.2 (dont `0.20.0` cité dans le TP) ont été compromis puis supprimés (CVE-2026-33634). Le workflow épingle donc la version sûre **v0.35.0 par SHA de commit** et le binaire Trivy **v0.69.3** : c'est précisément une bonne pratique de sécurité de la chaîne d'approvisionnement.
 
+**Résultat obtenu sur ce projet** : le premier scan Trivy a **fait échouer le pipeline** avec **31 vulnérabilités (9 CRITICAL, 22 HIGH)**, toutes dans les bibliothèques Java embarquées dans `app.jar` (Jackson notamment), apportées par Spring Boot 3.5.7. L'image de base Alpine n'en avait aucune. Correctif : mise à jour vers **Spring Boot 4.2.0** → nouveau scan : **0 vulnérabilité**, pipeline vert. C'est exactement le rôle de Trivy : empêcher la publication d'une image vulnérable et forcer la mise à jour des dépendances.
+
 **Push** : `docker push` publie l'image ; vérifier avec `docker pull <user>/democyber:latest`.
 
 ## TP3 — SonarCloud
@@ -105,7 +107,8 @@ Ils sont complémentaires : secrets → qualité/sécurité du code → sécurit
 ## TP4 — Prometheus et Grafana
 
 - `spring-boot-starter-actuator` + `micrometer-registry-prometheus` dans `pom.xml`.
-- `application.properties` expose tous les endpoints et `/actuator/prometheus`.
+- `application.properties` expose tous les endpoints et `/actuator/prometheus` (le TP indique `management.endpoint.prometheus.enabled=true`, syntaxe Spring Boot 3 ; en Spring Boot 4 l'équivalent est `management.endpoint.prometheus.access=unrestricted`).
+- Le pipeline vérifie aussi, dans le conteneur, que `/actuator/prometheus` renvoie bien `jvm_memory_used_bytes`.
 - `monitoring/prometheus.yml` scrape `host.docker.internal:8080/actuator/prometheus` toutes les 5 s.
 - `docker compose up -d` lance Prometheus (:9090) et Grafana (:3001 → port 3000 du conteneur).
 - Grafana : Connections → Data sources → Prometheus, URL `http://prometheus:9090`, Save & Test ; puis Import du dashboard **11378** (JVM, CPU, requêtes HTTP).
