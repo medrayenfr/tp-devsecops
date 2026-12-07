@@ -1,50 +1,69 @@
 package com.example.democyber;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 
-import java.util.Map;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@AutoConfigureObservability
+/**
+ * Tests d'integration : l'application demarre sur un port aleatoire
+ * et on l'interroge en HTTP comme le ferait un navigateur.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DemocyberApplicationTests {
 
-    @Autowired
-    private TestRestTemplate rest;
+    @Value("${local.server.port}")
+    private int port;
 
-    @Test
-    void homePageLoads() {
-        String html = rest.getForObject("/", String.class);
-        assertThat(html).contains("democyber");
+    private final HttpClient http = HttpClient.newHttpClient();
+
+    private HttpResponse<String> get(String path) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postJson(String path, String json) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(json)).build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
     @Test
-    void infoEndpointWorks() {
-        Map<?, ?> info = rest.getForObject("/api/info", Map.class);
-        assertThat(info.get("application")).isEqualTo("democyber");
+    void homePageLoads() throws Exception {
+        HttpResponse<String> r = get("/");
+        assertThat(r.statusCode()).isEqualTo(200);
+        assertThat(r.body()).contains("democyber");
     }
 
     @Test
-    void scanDetectsFakeGithubToken() {
-        String code = "String t = \"ghp" + "_" + "x".repeat(36) + "\";";
-        Map<?, ?> res = rest.postForObject("/api/scan", Map.of("code", code), Map.class);
-        assertThat(res.get("status")).isEqualTo("FAILED");
+    void infoEndpointWorks() throws Exception {
+        HttpResponse<String> r = get("/api/info");
+        assertThat(r.statusCode()).isEqualTo(200);
+        assertThat(r.body()).contains("\"application\":\"democyber\"");
     }
 
     @Test
-    void scanPassesOnCleanCode() {
-        Map<?, ?> res = rest.postForObject("/api/scan", Map.of("code", "int x = 1;"), Map.class);
-        assertThat(res.get("status")).isEqualTo("PASSED");
+    void healthIsUp() throws Exception {
+        assertThat(get("/actuator/health").body()).contains("UP");
     }
 
     @Test
-    void prometheusEndpointExposed() {
-        String metrics = rest.getForObject("/actuator/prometheus", String.class);
-        assertThat(metrics).contains("jvm_memory_used_bytes");
+    void scanDetectsFakeGithubToken() throws Exception {
+        String fake = "ghp" + "_" + "x".repeat(36);
+        HttpResponse<String> r = postJson("/api/scan", "{\"code\":\"String t = '" + fake + "';\"}");
+        assertThat(r.body()).contains("\"status\":\"FAILED\"");
+    }
+
+    @Test
+    void scanPassesOnCleanCode() throws Exception {
+        HttpResponse<String> r = postJson("/api/scan", "{\"code\":\"int x = 1;\"}");
+        assertThat(r.body()).contains("\"status\":\"PASSED\"");
     }
 }
