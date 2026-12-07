@@ -23,7 +23,7 @@ jobs:
     steps:
       # ---------- TP1 : recuperation du code ----------
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0   # historique complet pour Gitleaks et SonarCloud
 
@@ -44,11 +44,19 @@ jobs:
 
       # ---------- TP1 : Java + Maven ----------
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: maven
+
+      # Maven n'est plus preinstalle sur toutes les images ubuntu-latest : on l'installe si besoin
+      - name: Set up Maven
+        run: |
+          if ! command -v mvn >/dev/null; then
+            curl -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.tar.gz | tar xz -C "$HOME"
+            echo "$HOME/apache-maven-3.9.11/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Compile Java
         run: mvn -B compile
@@ -75,6 +83,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build Docker image
+        id: build_image
         run: |
           docker build -t $DOCKER_IMAGE_NAME -t democyber:latest .
           docker images democyber:latest
@@ -100,7 +109,7 @@ jobs:
           severity: 'CRITICAL,HIGH'
 
       - name: Generate Trivy SARIF report
-        if: always()
+        if: always() && steps.build_image.outcome == 'success'
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
         with:
           version: 'v0.69.3'
@@ -109,7 +118,6 @@ jobs:
           output: 'trivy-results.sarif'
           exit-code: '0'
           severity: 'CRITICAL,HIGH,MEDIUM'
-          skip-setup-trivy: true
 
       - name: Upload Trivy report
         if: always()
