@@ -60,6 +60,11 @@ Tant qu'un secret manque, l'étape correspondante (login/push Docker Hub, SonarC
 
 **Faux secret injecté** (`GITHUB_TOKEN = "ghp_…"`) : le pipeline échoue car le motif correspond à la règle `github-pat`. Gitleaks empêche la fuite de secrets dans un dépôt (souvent public), leur réutilisation par un attaquant et leur persistance dans l'historique.
 
+**Déroulé réel sur ce dépôt (GitHub Actions)** :
+- run #8 `test: inject fake secret` → **échec** (Gitleaks, règle `github-pat`)
+- run #9 `test: comment out fake secret` → **échec aussi**
+- run #10 `fix: remove fake secret from source code` → Gitleaks repasse au vert
+
 **Si on commente la ligne :** le pipeline **échoue toujours**. Gitleaks analyse le texte brut, commentaires compris. Il faut supprimer le secret ; et comme il reste dans l'historique Git, il faut surtout le **révoquer**, puis éventuellement réécrire l'historique (`git filter-repo`, BFG) ou ajouter une exception (`.gitleaksignore`) pour un faux positif.
 
 **Rapport `results.sarif`** : liste chaque fuite (règle, fichier, ligne, commit, auteur, date). L'analyser permet de savoir quoi révoquer et depuis quand le secret est exposé. Si un secret est détecté : révoquer/renouveler immédiatement, le retirer du code, nettoyer l'historique, le stocker dans GitHub Secrets ou un coffre (Vault), vérifier les journaux d'accès.
@@ -83,7 +88,17 @@ Tant qu'un secret manque, l'étape correspondante (login/push Docker Hub, SonarC
 
 **Rôle** : SonarCloud fait de l'analyse statique (SAST) du code source : bugs, vulnérabilités, *security hotspots*, code smells, duplications, couverture de tests. Son **Quality Gate** sert de barrière : le code qui ne respecte pas les seuils ne devrait pas être fusionné/déployé.
 
-**Statut final et notes** : à relever sur le tableau de bord SonarCloud après le premier run (Quality Gate Passed/Failed ; notes A–E pour Security, Reliability, Maintainability).
+**Statut final et notes (projet `medrayenfr_tp-devsecops`)** :
+- Quality Gate : **Passed**
+- Reliability : **A** (0 bug) · Maintainability : **A** (0 code smell) · Duplications : 0 %
+- Couverture de tests : **96,2 %** (rapport JaCoCo généré par `mvn verify`)
+- Security : la première analyse complète a donné **C**, avec 6 vulnérabilités, toutes **dans le pipeline lui-même** (`ci.yml`) et pas dans le code Java :
+  - actions tierces référencées par tag au lieu d'un SHA de commit (`githubactions:S7637`) ;
+  - secrets développés directement dans un bloc `run` (`githubactions:S7636`) ;
+  - `curl` sans forcer HTTPS (`githubactions:S6506`).
+  Corrections appliquées : épinglage par SHA, secrets passés via `env:`, `curl --proto '=https' --tlsv1.2` → Security **A**.
+
+Leçon : la sécurité de la chaîne CI/CD fait partie du code à analyser (cf. l'attaque sur `trivy-action` en 2026).
 
 **Règles de Quality Gate proposées** (sur le nouveau code) :
 - 0 vulnérabilité, note Security = A
@@ -109,7 +124,8 @@ Ils sont complémentaires : secrets → qualité/sécurité du code → sécurit
 - `spring-boot-starter-actuator` + `micrometer-registry-prometheus` dans `pom.xml`.
 - `application.properties` expose tous les endpoints et `/actuator/prometheus` (le TP indique `management.endpoint.prometheus.enabled=true`, syntaxe Spring Boot 3 ; en Spring Boot 4 l'équivalent est `management.endpoint.prometheus.access=unrestricted`).
 - Le pipeline vérifie aussi, dans le conteneur, que `/actuator/prometheus` renvoie bien `jvm_memory_used_bytes`.
-- `monitoring/prometheus.yml` scrape `host.docker.internal:8080/actuator/prometheus` toutes les 5 s.
-- `docker compose up -d` lance Prometheus (:9090) et Grafana (:3001 → port 3000 du conteneur).
+- `monitoring/docker-compose.yml` lance **trois services** sur le réseau `monitoring` : l'application `democyber` (construite depuis le Dockerfile), Prometheus (:9090) et Grafana (:3001 → port 3000 du conteneur).
+- `monitoring/prometheus.yml` scrape `democyber:8080/actuator/prometheus` toutes les 5 s (Prometheus → Status → Targets doit afficher `UP`).
+- Sous Windows : double-cliquer `scripts\start-monitoring.bat` (Docker Desktop démarré) ; équivalent de `cd monitoring && docker compose up -d --build`.
 - Grafana : Connections → Data sources → Prometheus, URL `http://prometheus:9090`, Save & Test ; puis Import du dashboard **11378** (JVM, CPU, requêtes HTTP).
 - Métrique métier ajoutée : `democyber_secret_scans_total` (nombre d'analyses lancées depuis l'interface web).
